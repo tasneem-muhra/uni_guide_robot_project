@@ -22,6 +22,7 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from std_msgs.msg import Bool
+from geometry_msgs.msg import Twist
 from sensor_msgs.msg import Range, LaserScan, PointCloud2, PointField
 import struct
 from rclpy.executors import ExternalShutdownException
@@ -62,6 +63,7 @@ class CliffSafety(Node):
         self.last_good = self.get_clock().now()
         self.last_msg = [None] * self.n
         self.lock_pub = self.create_publisher(Bool, gp('lock_topic').value, 10)
+        self.stop_pub = self.create_publisher(Twist, '/cmd_vel', 10)
         self.stat_pub = self.create_publisher(Bool, gp('status_topic').value, 10)
         self.cloud_pub = self.create_publisher(PointCloud2, gp('cloud_topic').value, 1)
         self.cloud_frame = 'base_link'
@@ -107,6 +109,7 @@ class CliffSafety(Node):
             self.locked = False
             self.stat_pub.publish(Bool(data=False))
         self.lock_pub.publish(Bool(data=self.locked))
+        if self.locked: self.stop_pub.publish(Twist())
         self._publish_cloud()
 
     def _publish_cloud(self):
