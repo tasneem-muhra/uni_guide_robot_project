@@ -1,0 +1,7 @@
+image: campus_floor_1.pgm
+mode: trinary
+resolution: 0.050
+origin: [-1.436, -3.916, 0]
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.196

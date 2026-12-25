@@ -6,7 +6,7 @@ twist_mux:
     use_stamped: false
     topics:
       dock:       {topic: /cmd_vel_dock,    timeout: 0.5, priority: 60}
-      navigation: {topic: /cmd_vel_nav,     timeout: 0.5, priority: 50}
+      navigation: {topic: /cmd_vel_nav2_out,     timeout: 0.5, priority: 50}
       teleop:     {topic: /cmd_vel_teleop,  timeout: 0.5, priority: 40}
 
     locks:

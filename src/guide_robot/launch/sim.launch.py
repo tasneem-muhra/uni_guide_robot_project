@@ -21,6 +21,7 @@ def generate_launch_description():
         DeclareLaunchArgument('world', default_value=os.path.join(
             pkg_path, 'worlds', 'hallway_stair.sdf')),
         DeclareLaunchArgument('rviz', default_value='true'),
+        DeclareLaunchArgument('x', default_value='0'),
         DeclareLaunchArgument('use_sim_time', default_value='true'),
 
         IncludeLaunchDescription(
@@ -32,7 +33,7 @@ def generate_launch_description():
 
         Node(package='ros_gz_sim', executable='create', output='screen',
              arguments=['-name', 'guide_robot', '-topic', 'robot_description',
-                        '-x', '0', '-y', '0', '-z', '0.02']),
+                        '-x', LaunchConfiguration('x'), '-y', '0', '-z', '0.02']),
 
         Node(package='ros_gz_bridge', executable='parameter_bridge', output='screen',
              parameters=[{'config_file': os.path.join(pkg_path, 'config', 'bridge.yaml')}]),
@@ -42,8 +43,8 @@ def generate_launch_description():
              parameters=[os.path.join(pkg_path, 'config', 'twist_mux.yaml')]),
 
         Node(package='guide_robot', executable='cliff_safety_node.py', output='screen',
-             parameters=[os.path.join(pkg_path, 'config', 'safety.yaml')]),
+             parameters=[os.path.join(pkg_path, 'config', 'safety.yaml'), {'use_sim_time': True}]),
 
         Node(package='robot_localization', executable='ekf_node', output='screen',
-             parameters=[os.path.join(pkg_path, 'config', 'ekf.yaml')]),
+             parameters=[os.path.join(pkg_path, 'config', 'ekf.yaml'), {'use_sim_time': True}]),
     ])

@@ -1,0 +1,9 @@
+home: {x: 0.0, y: 0.0, yaw: 0.0}
+
+locations:
+  embedded_systems_lab: {x: 0.34, y: 2.34, yaw: 0.0}
+  ai_lab: {x: 0.59, y: -2.45, yaw: 0.0}
+  neural_networks_lab: {x: 4.36, y: 2.54, yaw: 0.0}
+  networks_lab: {x: 4.44, y: -2.49, yaw: 0.0}
+  reading_room: {x: 8.60, y: 2.98, yaw: 0.0}
+  lecture_hall_10: {x: 8.53, y: -2.50, yaw: 0.0}

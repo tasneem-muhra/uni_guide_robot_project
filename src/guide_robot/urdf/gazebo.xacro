@@ -67,7 +67,7 @@
             <vertical><samples>1</samples><resolution>0.01</resolution>
               <min_angle>0</min_angle><max_angle>0</max_angle></vertical>
           </scan>
-          <range><min>0.05</min><max>${maxr}</max><resolution>0.01</resolution></range>
+          <range><min>0.17</min><max>${maxr}</max><resolution>0.01</resolution></range>
         </lidar>
       </sensor>
     </gazebo>
