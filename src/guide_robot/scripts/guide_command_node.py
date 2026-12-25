@@ -10,6 +10,8 @@ import rclpy
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import LaserScan
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 
 
@@ -33,6 +35,19 @@ KEYWORDS_MAP = {
         "lecture_hall_10", "lecture hall 10", "hall 10", "lecture 10"
     ],
 }
+
+
+# Point in the corridor just in front of each door (map frame): (x, y, yaw)
+DOOR_POINTS = {
+    "embedded_systems_lab": (0.5, 0.45, math.pi / 2),
+    "ai_lab": (0.5, -0.45, -math.pi / 2),
+    "neural_networks_lab": (4.5, 0.45, math.pi / 2),
+    "networks_lab": (4.5, -0.45, -math.pi / 2),
+    "reading_room": (8.5, 0.45, math.pi / 2),
+    "lecture_hall_10": (8.5, -0.45, -math.pi / 2),
+    "stair_room": (9.95, 0.0, 0.0),
+}
+DOOR_CLOSED_RANGE = 0.8  # metres, measured from the lidar
 
 
 def resolve_locations_path(custom_path: str | None = None) -> Path:
@@ -90,6 +105,9 @@ class GuideCommandNode(Node):
             10,
         )
 
+        self.last_scan = None
+        self.create_subscription(LaserScan, "/scan", self._on_scan, qos_profile_sensor_data)
+
         self.navigator = BasicNavigator(node_name="guide_basic_navigator")
         self.get_logger().info("Waiting for Nav2 to become active...")
         self.navigator.waitUntilNav2Active()
@@ -119,6 +137,39 @@ class GuideCommandNode(Node):
             f"Updated home pose from /initialpose -> "
             f"(x={self.home_pose.pose.position.x:.2f}, y={self.home_pose.pose.position.y:.2f})"
         )
+
+    def _on_scan(self, msg: LaserScan):
+        self.last_scan = msg
+
+    def _door_is_closed(self):
+        """Look straight ahead (+-15 deg). Returns True, False, or None (no data)."""
+        self.last_scan = None
+        time.sleep(1.5)  # wait for a fresh scan taken while standing still
+        scan = self.last_scan
+        if scan is None:
+            return None
+        front = sorted(
+            r for i, r in enumerate(scan.ranges)
+            if abs(scan.angle_min + i * scan.angle_increment) < math.radians(15)
+            and r > 0.0  # drops NaN and -inf, keeps +inf (nothing ahead)
+        )
+        if not front:
+            return None
+        median = front[len(front) // 2]
+        self.get_logger().info(f"Distance ahead at the door: {median:.2f} m")
+        return median < DOOR_CLOSED_RANGE
+
+    def _return_home(self):
+        self.get_logger().info(f"Waiting {self.return_wait_sec:.1f}s before returning home...")
+        time.sleep(self.return_wait_sec)
+        home_goal = PoseStamped()
+        home_goal.header.frame_id = "map"
+        home_goal.pose = self.home_pose.pose
+        result = self._send_and_wait("home", home_goal)
+        if result == TaskResult.SUCCEEDED:
+            self.get_logger().info("Returned safely to home position.")
+        else:
+            self.get_logger().warn(f"Return task finished with status: {result}")
 
     def match_location(self, raw_text: str):
         norm = normalize_text(raw_text)
@@ -156,25 +207,29 @@ class GuideCommandNode(Node):
 
     def _navigate_and_return(self, place_key: str, target_pose: PoseStamped, auto_return: bool):
         try:
+            name = place_key.replace("_", " ")
+            if place_key in DOOR_POINTS:
+                door = self._build_pose(*DOOR_POINTS[place_key])
+                result = self._send_and_wait(f"{place_key} door", door)
+                if result != TaskResult.SUCCEEDED:
+                    self.get_logger().warn(f"Could not reach the door of {name} (status: {result}).")
+                    return
+                closed = self._door_is_closed()
+                if closed is None:
+                    self.get_logger().warn("No lidar data, cannot check the door. Stopping here.")
+                    return
+                if closed:
+                    print(f"\n>>> Uni student, the {name} is here, "
+                          "but I can't go inside because the door is closed. <<<\n")
+                    if auto_return:
+                        self._return_home()
+                    return
+
             result = self._send_and_wait(place_key, target_pose)
             if result == TaskResult.SUCCEEDED:
                 self.get_logger().info(f"Arrived at {place_key}.")
                 if auto_return:
-                    self.get_logger().info(
-                        f"Waiting {self.return_wait_sec:.1f}s before returning home..."
-                    )
-                    time.sleep(self.return_wait_sec)
-
-                    home_goal = PoseStamped()
-                    home_goal.header.frame_id = "map"
-                    home_goal.header.stamp = self.get_clock().now().to_msg()
-                    home_goal.pose = self.home_pose.pose
-
-                    home_res = self._send_and_wait("home", home_goal)
-                    if home_res == TaskResult.SUCCEEDED:
-                        self.get_logger().info("Returned safely to home position.")
-                    else:
-                        self.get_logger().warn(f"Return task finished with status: {home_res}")
+                    self._return_home()
             else:
                 self.get_logger().warn(f"Navigation to {place_key} did not succeed (status: {result}).")
         except Exception as exc:

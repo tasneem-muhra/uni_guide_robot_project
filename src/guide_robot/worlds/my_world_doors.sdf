@@ -1,0 +1,298 @@
+<?xml version="1.0" ?>
+<sdf version="1.9">
+  <world name="six_rooms_building">
+
+    <physics name="1ms" type="ode">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 12 0 0 0</pose>
+      <diffuse>0.9 0.9 0.9 1</diffuse>
+      <specular>0.25 0.25 0.25 1</specular>
+      <direction>-0.3 0.2 -0.95</direction>
+    </light>
+
+    <!-- Floor -->
+
+    <!-- Building Outer Walls: x in [-6, 6] (width 12m), y in [-4, 4] (depth 8m), height 1.2m -->
+    <model name="wall_north">
+      <static>true</static>
+      <pose>0 4.0 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>12.2 0.2 1.2</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>12.2 0.2 1.2</size></box></geometry>
+          <material><ambient>0.35 0.40 0.48 1</ambient><diffuse>0.35 0.40 0.48 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="wall_south">
+      <static>true</static>
+      <pose>0 -4.0 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>12.2 0.2 1.2</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>12.2 0.2 1.2</size></box></geometry>
+          <material><ambient>0.35 0.40 0.48 1</ambient><diffuse>0.35 0.40 0.48 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="wall_west">
+      <static>true</static>
+      <pose>-6.0 0 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.2 8.0 1.2</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.2 8.0 1.2</size></box></geometry>
+          <material><ambient>0.35 0.40 0.48 1</ambient><diffuse>0.35 0.40 0.48 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+
+    <!-- Corridor walls at y = +1.0 and y = -1.0 (corridor width = 2.0m along x from -6 to 6) -->
+    <!-- North corridor wall (y = 1.0) with 3 doors of width 1.2m centered at x = -4, 0, +4 -->
+    <!-- Segments along x in [-6, 6]:
+         [-6.0, -4.6] len 1.4, center -5.3
+         [-3.4, -0.6] len 2.8, center -2.0
+         [0.6, 3.4]   len 2.8, center  2.0
+         [4.6, 6.0]   len 1.4, center  5.3
+    -->
+    <model name="corridor_n_seg1">
+      <static>true</static>
+      <pose>-5.3 1.0 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>1.4 0.15 1.2</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>1.4 0.15 1.2</size></box></geometry>
+          <material><ambient>0.65 0.70 0.76 1</ambient><diffuse>0.65 0.70 0.76 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="corridor_n_seg2">
+      <static>true</static>
+      <pose>-2.0 1.0 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>2.8 0.15 1.2</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>2.8 0.15 1.2</size></box></geometry>
+          <material><ambient>0.65 0.70 0.76 1</ambient><diffuse>0.65 0.70 0.76 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="corridor_n_seg3">
+      <static>true</static>
+      <pose>2.0 1.0 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>2.8 0.15 1.2</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>2.8 0.15 1.2</size></box></geometry>
+          <material><ambient>0.65 0.70 0.76 1</ambient><diffuse>0.65 0.70 0.76 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="corridor_n_seg4">
+      <static>true</static>
+      <pose>5.3 1.0 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>1.4 0.15 1.2</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>1.4 0.15 1.2</size></box></geometry>
+          <material><ambient>0.65 0.70 0.76 1</ambient><diffuse>0.65 0.70 0.76 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- South corridor wall (y = -1.0) with 3 doors of width 1.2m centered at x = -4, 0, +4 -->
+    <model name="corridor_s_seg1">
+      <static>true</static>
+      <pose>-5.3 -1.0 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>1.4 0.15 1.2</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>1.4 0.15 1.2</size></box></geometry>
+          <material><ambient>0.65 0.70 0.76 1</ambient><diffuse>0.65 0.70 0.76 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="corridor_s_seg2">
+      <static>true</static>
+      <pose>-2.0 -1.0 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>2.8 0.15 1.2</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>2.8 0.15 1.2</size></box></geometry>
+          <material><ambient>0.65 0.70 0.76 1</ambient><diffuse>0.65 0.70 0.76 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="corridor_s_seg3">
+      <static>true</static>
+      <pose>2.0 -1.0 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>2.8 0.15 1.2</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>2.8 0.15 1.2</size></box></geometry>
+          <material><ambient>0.65 0.70 0.76 1</ambient><diffuse>0.65 0.70 0.76 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="corridor_s_seg4">
+      <static>true</static>
+      <pose>5.3 -1.0 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>1.4 0.15 1.2</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>1.4 0.15 1.2</size></box></geometry>
+          <material><ambient>0.65 0.70 0.76 1</ambient><diffuse>0.65 0.70 0.76 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Room dividers in North row (y from 1.0 to 4.0 -> length 3.0m, center y = 2.5) at x = -2.0 and x = 2.0 -->
+    <model name="north_room_div_left">
+      <static>true</static>
+      <pose>-2.0 2.5 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.15 3.0 1.2</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.15 3.0 1.2</size></box></geometry>
+          <material><ambient>0.50 0.62 0.75 1</ambient><diffuse>0.50 0.62 0.75 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="north_room_div_right">
+      <static>true</static>
+      <pose>2.0 2.5 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.15 3.0 1.2</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.15 3.0 1.2</size></box></geometry>
+          <material><ambient>0.50 0.62 0.75 1</ambient><diffuse>0.50 0.62 0.75 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Room dividers in South row (y from -4.0 to -1.0 -> length 3.0m, center y = -2.5) at x = -2.0 and x = 2.0 -->
+    <model name="south_room_div_left">
+      <static>true</static>
+      <pose>-2.0 -2.5 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.15 3.0 1.2</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.15 3.0 1.2</size></box></geometry>
+          <material><ambient>0.50 0.62 0.75 1</ambient><diffuse>0.50 0.62 0.75 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="south_room_div_right">
+      <static>true</static>
+      <pose>2.0 -2.5 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.15 3.0 1.2</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.15 3.0 1.2</size></box></geometry>
+          <material><ambient>0.50 0.62 0.75 1</ambient><diffuse>0.50 0.62 0.75 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+      <!-- floor ends at x = 8.8 : stairs go down inside room 7 -->
+    <model name="floor">
+      <static>true</static>
+      <pose>0.9 0 -0.05 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>15.8 10 0.1</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>15.8 10 0.1</size></box></geometry><material><ambient>0.88 0.89 0.91 1</ambient><diffuse>0.88 0.89 0.91 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="step1">
+      <static>true</static>
+      <pose>8.95 0 -0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.3 3.8 0.64</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.3 3.8 0.64</size></box></geometry><material><ambient>0.80 0.55 0.35 1</ambient><diffuse>0.80 0.55 0.35 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="step2">
+      <static>true</static>
+      <pose>9.25 0 -0.59 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.3 3.8 0.46</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.3 3.8 0.46</size></box></geometry><material><ambient>0.80 0.55 0.35 1</ambient><diffuse>0.80 0.55 0.35 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="step3">
+      <static>true</static>
+      <pose>9.55 0 -0.68 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.3 3.8 0.28</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.3 3.8 0.28</size></box></geometry><material><ambient>0.80 0.55 0.35 1</ambient><diffuse>0.80 0.55 0.35 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="floor_lower">
+      <static>true</static>
+      <pose>10.25 0 -0.77 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>1.1 3.8 0.1</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>1.1 3.8 0.1</size></box></geometry><material><ambient>0.88 0.89 0.91 1</ambient><diffuse>0.88 0.89 0.91 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="wall_east_n">
+      <static>true</static>
+      <pose>6.0 2.3 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.2 3.4 1.2</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.2 3.4 1.2</size></box></geometry><material><ambient>0.35 0.40 0.48 1</ambient><diffuse>0.35 0.40 0.48 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="wall_east_s">
+      <static>true</static>
+      <pose>6.0 -2.3 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.2 3.4 1.2</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.2 3.4 1.2</size></box></geometry><material><ambient>0.35 0.40 0.48 1</ambient><diffuse>0.35 0.40 0.48 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="room7_north">
+      <static>true</static>
+      <pose>8.45 2.0 0.2 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>4.9 0.2 2.0</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>4.9 0.2 2.0</size></box></geometry><material><ambient>0.35 0.40 0.48 1</ambient><diffuse>0.35 0.40 0.48 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="room7_south">
+      <static>true</static>
+      <pose>8.45 -2.0 0.2 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>4.9 0.2 2.0</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>4.9 0.2 2.0</size></box></geometry><material><ambient>0.35 0.40 0.48 1</ambient><diffuse>0.35 0.40 0.48 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="room7_end">
+      <static>true</static>
+      <pose>10.9 0 0.2 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.2 4.2 2.0</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.2 4.2 2.0</size></box></geometry><material><ambient>0.35 0.40 0.48 1</ambient><diffuse>0.35 0.40 0.48 1</diffuse></material></visual>
+      </link>
+    </model>
+
+  </world>
+</sdf>
