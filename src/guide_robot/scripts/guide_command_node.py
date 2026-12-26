@@ -11,7 +11,8 @@ from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
 from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import LaserScan
+from sensor_msgs.msg import BatteryState, LaserScan
+from std_msgs.msg import Bool
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 
 
@@ -47,6 +48,8 @@ DOOR_POINTS = {
     "lecture_hall_10": (8.5, -0.45, -math.pi / 2),
     "stair_room": (9.95, 0.0, 0.0),
 }
+LOW_BATTERY = 0.20  # go to the charger below this level
+CHARGED = 0.80  # accept destinations again above this level
 DOOR_CLOSED_RANGE = 0.8  # metres, measured from the lidar
 
 
@@ -106,6 +109,15 @@ class GuideCommandNode(Node):
             10,
         )
 
+        # "charger" in locations.yaml; home if it is not there
+        charger = data.get("charger") or home_cfg
+        self.charger = (float(charger.get("x", 0.0)), float(charger.get("y", 0.0)),
+                        float(charger.get("yaw", 0.0)))
+        self.battery = None
+        self.charge_mode = False
+        self.charge_pub = self.create_publisher(Bool, "/battery/charging", 10)
+        self.create_subscription(BatteryState, "/battery_state", self._on_battery, 10)
+
         self.last_scan = None
         self.create_subscription(LaserScan, "/scan", self._on_scan, qos_profile_sensor_data)
 
@@ -138,6 +150,51 @@ class GuideCommandNode(Node):
             f"Updated home pose from /initialpose -> "
             f"(x={self.home_pose.pose.position.x:.2f}, y={self.home_pose.pose.position.y:.2f})"
         )
+
+    def _on_battery(self, msg: BatteryState):
+        self.battery = msg.percentage
+        if msg.percentage < LOW_BATTERY and not self.charge_mode:
+            print(f"\n>>> Uni student, my battery is low ({msg.percentage:.0%}). "
+                  "I am stopping and going to the charger. <<<\n")
+            self._start_charging_trip()
+
+    def _start_charging_trip(self):
+        with self.busy_lock:
+            self.charge_mode = True
+            if self.is_busy:
+                self.cancel_event.set()  # stop the current task first
+        threading.Thread(target=self._go_and_charge, daemon=True).start()
+
+    def _go_and_charge(self):
+        while True:  # wait for the previous task to end
+            with self.busy_lock:
+                if not self.is_busy:
+                    self.is_busy = True
+                    self.cancel_event.clear()
+                    break
+            time.sleep(0.2)
+        try:
+            while True:
+                result = self._send_and_wait("charger", self._build_pose(*self.charger))
+                if self.cancel_event.is_set():
+                    print("Stopped. Type 'charge' to send me to the charger again.")
+                    return
+                if result == TaskResult.SUCCEEDED:
+                    break
+                print("\n>>> I can't reach the charger. Please clear the way or open the door. <<<\n")
+                if self.cancel_event.wait(10.0):
+                    return
+            print("Charging...")
+            self.charge_pub.publish(Bool(data=True))
+            while self.battery is None or self.battery < CHARGED:
+                if self.cancel_event.wait(1.0):
+                    return
+            self.charge_mode = False
+            print(f"\n>>> Battery is {self.battery:.0%}. I am ready for a new destination. <<<\n")
+        finally:
+            self.charge_pub.publish(Bool(data=False))
+            with self.busy_lock:
+                self.is_busy = False
 
     def _on_scan(self, msg: LaserScan):
         self.last_scan = msg
@@ -275,6 +332,13 @@ class GuideCommandNode(Node):
                     print("Stopping. Type a new destination when you are ready.")
                 else:
                     print("The robot has no active task.")
+            return
+
+        if self.charge_mode:
+            if normalize_text(cmd) == "charge" and not self.is_busy:
+                self._start_charging_trip()
+            else:
+                print("My battery is low. I can't take destinations until I am charged.")
             return
 
         with self.busy_lock:

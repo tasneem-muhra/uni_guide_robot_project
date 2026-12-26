@@ -7,6 +7,7 @@ install(DIRECTORY urdf launch config worlds maps
 install(PROGRAMS
         scripts/cliff_safety_node.py
         scripts/guide_command_node.py
+        scripts/battery_sim.py
         scripts/com_report.py
         tools/render_views.py
         DESTINATION lib/${PROJECT_NAME})
