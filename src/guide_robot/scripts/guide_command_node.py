@@ -77,6 +77,7 @@ class GuideCommandNode(Node):
         self.return_wait_sec = return_wait_sec
         self.busy_lock = threading.Lock()
         self.is_busy = False
+        self.cancel_event = threading.Event()
 
         resolved_path = resolve_locations_path(locations_path)
         self.get_logger().info(f"Loading locations from: {resolved_path}")
@@ -161,15 +162,23 @@ class GuideCommandNode(Node):
 
     def _return_home(self):
         self.get_logger().info(f"Waiting {self.return_wait_sec:.1f}s before returning home...")
-        time.sleep(self.return_wait_sec)
+        if self.cancel_event.wait(self.return_wait_sec):
+            return
         home_goal = PoseStamped()
         home_goal.header.frame_id = "map"
         home_goal.pose = self.home_pose.pose
-        result = self._send_and_wait("home", home_goal)
-        if result == TaskResult.SUCCEEDED:
-            self.get_logger().info("Returned safely to home position.")
-        else:
-            self.get_logger().warn(f"Return task finished with status: {result}")
+        for attempt in range(1, 7):
+            result = self._send_and_wait("home", home_goal)
+            if self.cancel_event.is_set():
+                return
+            if result == TaskResult.SUCCEEDED:
+                self.get_logger().info("Returned safely to home position.")
+                return
+            print("\n>>> I can't get out, the way is blocked. "
+                  f"Please open the door. (attempt {attempt}/6) <<<\n")
+            if self.cancel_event.wait(10.0):
+                return
+        print("\n>>> I am still blocked. Please call a staff member. <<<\n")
 
     def match_location(self, raw_text: str):
         norm = normalize_text(raw_text)
@@ -182,12 +191,12 @@ class GuideCommandNode(Node):
                 continue
             for phrase in phrases:
                 norm_phrase = normalize_text(phrase)
-                if norm_phrase and norm_phrase in norm:
+                if norm_phrase and f" {norm_phrase} " in f" {norm} ":
                     return place_key, self.locations[place_key]
 
         for place_key, coords in self.locations.items():
             norm_key = normalize_text(place_key)
-            if norm_key and norm_key in norm:
+            if norm_key and f" {norm_key} " in f" {norm} ":
                 return place_key, coords
 
         return None, None
@@ -198,10 +207,20 @@ class GuideCommandNode(Node):
             f"Navigating to {label} -> "
             f"(x={target_pose.pose.position.x:.2f}, y={target_pose.pose.position.y:.2f})"
         )
+        if self.cancel_event.is_set():
+            return TaskResult.CANCELED
         self.navigator.goToPose(target_pose)
 
+        cancel_sent = False
         while not self.navigator.isTaskComplete():
+            # cancel from this thread only: the navigator must not be spun by two threads
+            if self.cancel_event.is_set() and not cancel_sent:
+                self.navigator.cancelTask()
+                cancel_sent = True
             time.sleep(0.2)
+
+        if self.cancel_event.is_set():
+            return TaskResult.CANCELED
 
         return self.navigator.getResult()
 
@@ -211,10 +230,14 @@ class GuideCommandNode(Node):
             if place_key in DOOR_POINTS:
                 door = self._build_pose(*DOOR_POINTS[place_key])
                 result = self._send_and_wait(f"{place_key} door", door)
+                if self.cancel_event.is_set():
+                    return
                 if result != TaskResult.SUCCEEDED:
                     self.get_logger().warn(f"Could not reach the door of {name} (status: {result}).")
                     return
                 closed = self._door_is_closed()
+                if self.cancel_event.is_set():
+                    return
                 if closed is None:
                     self.get_logger().warn("No lidar data, cannot check the door. Stopping here.")
                     return
@@ -226,6 +249,8 @@ class GuideCommandNode(Node):
                     return
 
             result = self._send_and_wait(place_key, target_pose)
+            if self.cancel_event.is_set():
+                return
             if result == TaskResult.SUCCEEDED:
                 self.get_logger().info(f"Arrived at {place_key}.")
                 if auto_return:
@@ -243,6 +268,15 @@ class GuideCommandNode(Node):
         if not cmd:
             return
 
+        if normalize_text(cmd) in ("stop", "cancel"):
+            with self.busy_lock:
+                if self.is_busy:
+                    self.cancel_event.set()
+                    print("Stopping. Type a new destination when you are ready.")
+                else:
+                    print("The robot has no active task.")
+            return
+
         with self.busy_lock:
             if self.is_busy:
                 print("Robot is currently busy with a task. Please wait.")
@@ -250,6 +284,7 @@ class GuideCommandNode(Node):
 
             place_key, coords = self.match_location(cmd)
             if place_key == "home":
+                self.cancel_event.clear()
                 self.is_busy = True
                 threading.Thread(
                     target=self._navigate_and_return,
@@ -261,8 +296,7 @@ class GuideCommandNode(Node):
             if not coords:
                 print(f'Unknown destination in command: "{cmd}"')
                 print(
-                    "Available destinations: embedded_systems_lab, ai_lab, "
-                    "neural_networks_lab, networks_lab, reading_room, lecture_hall_10, home"
+                    f"Available destinations: {', '.join(self.locations)}, home"
                 )
                 return
 
@@ -271,6 +305,7 @@ class GuideCommandNode(Node):
                 float(coords["y"]),
                 float(coords.get("yaw", 0.0)),
             )
+            self.cancel_event.clear()
             self.is_busy = True
             threading.Thread(
                 target=self._navigate_and_return,
